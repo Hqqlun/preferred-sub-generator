@@ -1,0 +1,19 @@
+name: CF Token Check
+on:
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify token and KV list
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          echo "token length: ${#CF_TOKEN}"
+          echo "account id length: ${#CF_ACCOUNT}"
+          for url in "https://api.cloudflare.com/client/v4/user/tokens/verify" "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/storage/kv/namespaces"; do
+            code=$(curl -s -o /tmp/resp.json -w "%{http_code}" -H "Authorization: Bearer $CF_TOKEN" "$url")
+            echo "HTTP $code"
+            jq -c '{success, errors, result: (if (.result|type)=="array" then {count:(.result|length)} elif (.result|type)=="object" then {status:.result.status} else .result end)}' /tmp/resp.json || cat /tmp/resp.json
+          done
